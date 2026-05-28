@@ -1,53 +1,107 @@
-## 🕵️‍♂️ Financial Crime Risk Graph Analysis (Portfolio Project)
+# Financial Crime Graph Analysis
 
-An **end-to-end, explainable graph-based risk scoring prototype** for **AML/KYC** analysis using *real transaction data*.
-This project demonstrates how graph analytics reveal suspicious patterns and high-risk intermediaries that traditional tabular analysis often misses.
+An explainable AML/KYC portfolio project that compares three approaches to suspicious-entity detection:
 
----
+- tabular transaction aggregates
+- graph-derived network properties
+- fused tabular + graph features
 
-### 🔍 Overview
+The project is designed to answer a practical modeling question: when do relationship-aware graph features add value beyond normal transaction-table features, and when does combining both views improve detection?
 
-Traditional AML systems rely on rows and columns that treat transactions in isolation.
-This project models them as a **network of relationships**—accounts, wallets, and entities linked by transactions—to surface **hidden rings, money mules, and high-risk hubs**.
+## Why This Matters
 
----
+Traditional AML monitoring often starts with rows and columns: transaction counts, amounts, counterparties, and customer attributes. Graph analytics adds relationship context: intermediaries, bridge accounts, hubs, and paths between communities. This project turns both into node-level features and evaluates them side by side on the same labels and train/test split.
 
-### 🧠 Core Components
+The dashboard does not assume fusion always wins. It measures:
 
-* **Graph construction:** Builds a transaction network from real-world data (edges.csv, labels.csv)
-* **Feature engineering:** Computes graph-theory metrics (PageRank, betweenness, degree centrality)
-* **Hybrid anomaly detection:** Combines IsolationForest with a classification layer for suspicious entity detection
-* **Explainability:** Generates interpretable SHAP explanations for detected anomalies
-* **Visualization:** Interactive Streamlit dashboard with NetworkX + Plotly visual graphs
-* **Containerization:** Dockerized for full reproducibility and rapid local deployment
+- tabular-only model performance
+- graph-only model performance
+- fused model performance
+- fusion lift versus the best single-view model
 
----
+That makes the result defensible in an interview: fusion is valuable when the tabular and graph signals are complementary.
 
-### ⚙️ Tech Stack
+## Core Components
 
-`Python` · `Pandas` · `NetworkX` · `Plotly` · `Streamlit` · `Scikit-learn` · `SHAP` · `Docker`
+- Graph construction from `edges.csv` transaction data
+- Tabular node features from transaction counts and amount aggregates
+- Graph node features from in-degree, out-degree, degree centrality, and betweenness
+- Three-model benchmark using standardized logistic regression
+- ROC AUC, PR AUC, precision, recall, and F1 comparison
+- Feature-weight table for directional interpretability
+- Interactive Streamlit dashboard and PyVis graph view
+- Controlled synthetic demo data where suspicious labels require both transaction-volume behavior and bridge-like graph position
 
----
+## Data Format
 
-### 📊 Run Locally
+Place processed files under `data/processed/`.
 
-```bash
-# clone repo
-git clone https://github.com/pmoise1981/Financial_Crime_Graph_Analysis.git
-cd Financial_Crime_Graph_Analysis
+`edges.csv`
 
-# install dependencies
-pip install -r requirements.txt
-
-# run the app
-streamlit run streamlit_app.py
+```csv
+src_account,dst_account,amount
+A001,B002,1250.00
 ```
 
----
+`labels.csv`
 
-### 📈 Why It Matters
+```csv
+account_id,label_suspicious
+A001,0
+S001,1
+```
 
-Graph-based modeling transforms AML from **transaction-level** monitoring to **relationship-aware** risk intelligence—revealing complex laundering networks, circular fund flows, and hidden intermediaries that standard tabular models overlook.
+The loader also accepts common variations such as `source`, `target`, `src`, `dst`, `label`, `class`, and `is_fraud`.
 
+## Run Locally
 
+```bash
+git clone https://github.com/pmoise1981/Financial_Crime_Graph_Analysis.git
+cd Financial_Crime_Graph_Analysis
+pip install -r requirements.txt
 
+# optional: create controlled demo data for the fusion benchmark
+python scripts/make_demo_data.py
+
+# run the dashboard
+streamlit run app/streamlit_app.py
+```
+
+## Tabular vs Graph vs Fusion Benchmark
+
+The Streamlit app builds one modeling table with:
+
+- tabular-only features from transaction rows and amounts
+- graph-only features from the transaction network
+- fused features combining both views
+
+All three classifiers use the same held-out split. The app reports whether the fused model improves PR AUC over the stronger of the tabular-only and graph-only models.
+
+This avoids the weak claim that graph fusion is always better. The stronger claim is:
+
+> Fusion helps when financial-crime risk depends on both behavioral attributes and network position.
+
+The included synthetic generator creates exactly that condition:
+
+- high-amount normal decoys that can fool tabular-only models
+- low-amount bridge decoys that can fool graph-only models
+- suspicious nodes that combine high transaction volume with bridge-like network behavior
+
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+## Tech Stack
+
+`Python` · `Pandas` · `NetworkX` · `Scikit-learn` · `Plotly` · `Streamlit` · `PyVis`
+
+## Interview Framing
+
+This project is useful because it shows model-design judgment, not just coding:
+
+- Tabular features are easier to govern and explain but can miss network context.
+- Graph features reveal hidden relationship patterns but can overflag benign hubs or bridges.
+- Fused features can improve detection when both views explain different parts of the risk.
+- The correct benchmark must compare all model families on the same labeled accounts and same split.
